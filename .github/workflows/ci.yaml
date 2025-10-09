@@ -53,6 +53,18 @@ jobs:
 
       - name: Run tests
         run: echo "Running tests..."
+
+      - name: Build for analysis
+        id: build-for-analysis
+        uses: docker/build-push-action@v5.0.0
+        with:
+          context: ./
+          file: ./Dockerfile.prod
+          push: false
+          load: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       
       - name: Analyze for critical and high CVEs
         id: docker-scout-cves
@@ -81,5 +93,16 @@ jobs:
         with:
           sarif_file: sarif.output.json
       
-      - name: Build final image
-        run: echo "Building final image..."
+      - name: Build final
+        id: build-final
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v5.0.0
+        with:
+          context: ./
+          file: ./Dockerfile.prod
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: mode=max
+          sbom: true
